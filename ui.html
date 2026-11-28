@@ -1,0 +1,73 @@
+<!doctype html>
+<html><head><meta charset="utf-8">
+<style>
+  :root{--bg:var(--figma-color-bg,#fff);--fg:var(--figma-color-text,#1e1e1e);--mut:var(--figma-color-text-secondary,#6b6b6b);--line:var(--figma-color-border,#e5e5e5);--brand:var(--figma-color-bg-brand,#0d99ff);--onbrand:var(--figma-color-text-onbrand,#fff);--warn:#b26b00}
+  body{margin:0;font:12px/1.5 Inter,system-ui,sans-serif;background:var(--bg);color:var(--fg);}
+  .wrap{padding:14px;display:flex;flex-direction:column;gap:10px;height:100vh;box-sizing:border-box}
+  h1{font-size:14px;margin:0} p{margin:0;color:var(--mut)}
+  .sel{border:1px solid var(--line);border-radius:6px;padding:6px 10px}
+  label{display:flex;gap:8px;align-items:flex-start}
+  .row{display:flex;gap:8px}
+  .box{border:1px solid var(--line);border-radius:6px;padding:8px 10px}
+  button{flex:1;padding:8px 10px;border-radius:6px;border:1px solid var(--line);background:var(--bg);color:var(--fg);font-weight:600;cursor:pointer}
+  button.primary{background:var(--brand);color:var(--onbrand);border-color:transparent}
+  button:disabled{opacity:.5;cursor:default}
+  #log{min-height:90px;max-height:160px;overflow:auto;border:1px solid var(--line);border-radius:6px;padding:8px;font:11px/1.5 ui-monospace,Menlo,monospace;white-space:pre-wrap}
+  #tbl{display:none;flex:1;flex-direction:column;gap:8px;min-height:0}
+  #rows{flex:1;overflow:auto;border:1px solid var(--line);border-radius:6px}
+  .tr{display:grid;grid-template-columns:1fr 1fr;gap:8px;padding:6px 8px;border-bottom:1px solid var(--line);align-items:center}
+  .ar{direction:rtl;text-align:right;font-size:12px}
+  .ar small{display:block;color:var(--mut);direction:ltr;text-align:left;font-size:10px}
+  input[type=text]{width:100%;box-sizing:border-box;padding:6px;border:1px solid var(--line);border-radius:4px;background:var(--bg);color:var(--fg)}
+  input.empty{border-color:var(--warn)}
+</style></head>
+<body><div class="wrap">
+  <h1>RTL ⇄ LTR Orientation</h1>
+  <p>Work inside a branch. Arabic screens and existing instances stay RTL.</p>
+  <div class="sel" id="sel">Nothing selected</div>
+  <label><input type="checkbox" id="deep" checked><span><b>Deep mode</b> — first add LTR to the components used inside (Radio, Status, Subtitle…), then switch them to LTR inside the card.</span></label>
+  <label><input type="checkbox" id="tr" checked><span><b>Translate LTR to English automatically</b> — built-in glossary + your saved terms. Anything missing shows in a table.</span></label>
+  <label><input type="checkbox" id="left" checked><span><b>All text left-aligned in LTR</b> (recommended).</span></label>
+  <label><input type="checkbox" id="keep" checked><span><b>Keep icons exactly as they are</b> — don’t swap or flip any icon (uncheck only if you want arrows mirrored).</span></label>
+  <label><input type="checkbox" id="mt" checked><span><b>Google Translate</b> anything that isn’t in the glossary (needs internet).</span></label>
+  <b>Components</b>
+  <div class="row"><button id="scan">1 · Check</button><button id="run" class="primary">2 · Add LTR</button><button id="collect">3 · Translate</button></div>
+  <div class="box"><b>Screens</b> — select a screen (or a section of screens): it makes an English copy next to it. Components without LTR get it automatically.
+    <label style="margin-top:6px"><input type="checkbox" id="detach" checked><span>If a component can’t get RTL/LTR (deleted, another library…): treat it as a normal frame in the English copy (detach there only) so it still gets mirrored &amp; translated.</span></label>
+    <div class="row" style="margin-top:6px"><button id="scheck">Check screen</button><button id="sconv" class="primary">Convert screen → English</button></div></div>
+  <div id="log"></div>
+  <div id="tbl">
+    <p>Arabic (RTL) → English (LTR). Only texts the glossary didn’t cover are empty. Edit, then Apply. Texts bound to a property get a new “… EN” property.</p>
+    <div id="rows"></div>
+    <div class="row"><button id="cancel">Close</button><button id="apply" class="primary">Apply translations</button></div>
+  </div>
+</div>
+<script>
+  const $=id=>document.getElementById(id); const L=$("log");
+  const opts=()=>({deep:$("deep").checked,forceLeft:$("left").checked,translate:$("tr").checked,mt:$("mt").checked,detach:$("detach").checked,keepIcons:$("keep").checked});
+  const busy=b=>["scan","run","collect","apply","scheck","sconv"].forEach(i=>$(i).disabled=b);
+  const send=(type,extra={})=>{busy(true);parent.postMessage({pluginMessage:Object.assign({type},opts(),extra)},"*");};
+  $("scan").onclick=()=>{L.textContent="";send("scan");};
+  $("run").onclick=()=>{L.textContent="";send("run");};
+  $("collect").onclick=()=>{L.textContent="";send("collect");};
+  $("scheck").onclick=()=>{L.textContent="";send("screenCheck");};
+  $("sconv").onclick=()=>{L.textContent="";send("screens");};
+  $("cancel").onclick=()=>{$("tbl").style.display="none";};
+  $("apply").onclick=()=>{const map={}; document.querySelectorAll(".tr").forEach(r=>{const v=r.querySelector("input").value.trim(); if(v) map[r.dataset.ar]=v;}); send("apply",{map});};
+  function esc(s){return s.replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;","\"":"&quot;"}[c]));}
+  async function gt(s){
+    try{ const r=await fetch("https://translate.googleapis.com/translate_a/single?client=gtx&sl=ar&tl=en&dt=t&q="+encodeURIComponent(s)); if(r.ok){ const j=await r.json(); const t=(j[0]||[]).map(x=>x[0]).join("").trim(); if(t) return t; } }catch(e){}
+    try{ const r=await fetch("https://api.mymemory.translated.net/get?langpair=ar|en&q="+encodeURIComponent(s)); if(r.ok){ const j=await r.json(); const t=j&&j.responseData&&j.responseData.translatedText; if(t && !/MYMEMORY WARNING/i.test(t)) return t.trim(); } }catch(e){}
+    return ""; }
+  async function runMT(items){ const map={}; let i=0; const N=items.length;
+    async function worker(){ while(i<N){ const s=items[i++]; map[s]=await gt(s); L.textContent=L.textContent.replace(/Google Translate: \d+\/\d+\n?$/,"")+"Google Translate: "+Object.keys(map).length+"/"+N+"\n"; } }
+    await Promise.all([worker(),worker(),worker(),worker()]);
+    parent.postMessage({pluginMessage:{type:"mtResult", map}},"*"); }
+  onmessage=e=>{const m=e.data.pluginMessage; if(!m) return;
+    if(m.type==="mt"){ runMT(m.items); return; }
+    if(m.type==="log"){L.textContent+=m.text+"\n";L.scrollTop=L.scrollHeight;}
+    if(m.type==="done") busy(false);
+    if(m.type==="sel") $("sel").textContent=(m.screens&&m.screens.length&&!m.count)?`Screen(s): ${m.screens.slice(0,6).join(", ")}`:(m.count?`${m.count} component(s): ${m.names.join(", ")}${m.count>12?"…":""}`:(m.screens&&m.screens.length?`Screen(s): ${m.screens.slice(0,6).join(", ")}`:"Nothing selected"));
+    if(m.type==="table"){ const R=$("rows"); R.innerHTML=""; m.items.sort((a,b)=>(a.en?1:0)-(b.en?1:0)).forEach(it=>{const d=document.createElement("div"); d.className="tr"; d.dataset.ar=it.ar; d.innerHTML=`<div class="ar">${esc(it.ar)}<small>${esc(it.where)}</small></div><input type="text" value="${esc(it.en)}" class="${it.en?"":"empty"}" placeholder="English…">`; d.querySelector("input").oninput=ev=>ev.target.classList.toggle("empty",!ev.target.value.trim()); R.appendChild(d);}); $("tbl").style.display="flex"; }
+  };
+</script></body></html>
