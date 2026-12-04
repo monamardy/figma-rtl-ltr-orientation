@@ -23,3 +23,6 @@ A Figma plugin that turns Arabic (RTL) components and screens into English (LTR)
 3. Run **Check** first, then **Add LTR**, then **Translate**. For screens, use **Convert screen → English**.
 
 Machine translation uses Google Translate / MyMemory and needs internet access. You can turn it off from the plugin's options.
+
+<img width="1536" height="1024" alt="RTL ⇄ LTR Orientation Feature Banner" src="https://github.com/user-attachments/assets/e86a6e0a-a74e-473e-af2f-9c9dc431e7f9" />
+
